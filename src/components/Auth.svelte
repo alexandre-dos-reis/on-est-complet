@@ -1,5 +1,5 @@
-<script>
-  import { signIn, signUp } from "../lib/state.svelte.js";
+<script lang="ts">
+  import { signIn, signUp } from "../lib/state.svelte.ts";
 
   let email = $state("");
   let password = $state("");

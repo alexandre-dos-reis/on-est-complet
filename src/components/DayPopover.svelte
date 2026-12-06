@@ -1,14 +1,14 @@
-<script>
-  import { app, selectedHouse, closeDayPopover } from "../lib/state.svelte.js";
-  import { formatDayLabelShort } from "../lib/format.js";
+<script lang="ts">
+  import { app, selectedHouse, closeDayPopover } from "../lib/state.svelte.ts";
+  import { formatDayLabelShort } from "../lib/format.ts";
 
-  let pop = $state();
+  let pop = $state<HTMLDivElement>();
   let house = $derived(selectedHouse());
 
   // Qui est présent, qui déjeune, qui dîne le jour sélectionné.
   let day = $derived.by(() => {
     const date = app.dayPopover?.date;
-    const result = { presence: [], lunch: [], dinner: [] };
+    const result = { presence: [] as string[], lunch: [] as string[], dinner: [] as string[] };
     if (!date) return result;
     for (const s of app.stays) {
       if (s.house_id !== app.houseId || s.start_date > date || s.end_date < date) continue;
@@ -17,8 +17,8 @@
       result.presence.push(...members);
       if (house?.has_meals) {
         const meal = (s.stay_meals || []).find(m => m.meal_date === date);
-        if (meal?.lunch_count > 0) result.lunch.push(...members);
-        if (meal?.dinner_count > 0) result.dinner.push(...members);
+        if (meal && meal.lunch_count > 0) result.lunch.push(...members);
+        if (meal && meal.dinner_count > 0) result.dinner.push(...members);
       }
     }
     return result;
@@ -44,12 +44,13 @@
     pop.style.top = `${top}px`;
   });
 
-  function onDocumentClick(e) {
+  function onDocumentClick(e: MouseEvent) {
+    const target = e.target as HTMLElement;
     if (
       app.dayPopover &&
-      !pop?.contains(e.target) &&
-      !e.target.closest(".week-day-cell.clickable") &&
-      !e.target.closest(".stay-bar-segment")
+      !pop?.contains(target) &&
+      !target.closest(".week-day-cell.clickable") &&
+      !target.closest(".stay-bar-segment")
     ) {
       closeDayPopover();
     }
@@ -58,7 +59,7 @@
 
 <svelte:document onclick={onDocumentClick} />
 
-{#snippet names(list)}
+{#snippet names(list: string[])}
   <ul class="day-popover-list">
     {#each list as name, i (i)}
       <li>{name}</li>

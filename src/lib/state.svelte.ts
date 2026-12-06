@@ -1,13 +1,49 @@
 // État partagé de l'app + actions Supabase. Les composants lisent `app` / `form`
 // et l'affichage se met à jour tout seul quand ces objets changent.
 import { tick } from "svelte";
-import { sb } from "./supabase.js";
-import { getDatesBetween } from "./format.js";
+import type { User } from "@supabase/supabase-js";
+import type { House, HouseholdMember, MealChoice, MemberType, Room, Stay } from "./types.ts";
+import { sb } from "./supabase.ts";
+import { getDatesBetween } from "./format.ts";
 
 const STORAGE_TAB_KEY = "on_est_complet_active_tab";
-export const VALID_TABS = ["planning", "calendar", "stays", "household"];
+export const VALID_TABS = ["planning", "calendar", "stays", "household"] as const;
+export type Tab = (typeof VALID_TABS)[number];
 
-export const app = $state({
+export interface DayPopoverAnchor {
+  date: string;
+  cellLeft: number;
+  cellRight: number;
+  cellTop: number;
+}
+
+interface AppState {
+  user: User | null;
+  accountName: string;
+  houses: House[];
+  rooms: Room[];
+  members: HouseholdMember[];
+  stays: Stay[];
+  houseId: string;
+  tab: Tab;
+  flash: string;
+  error: string;
+  summaryStayId: string | null;
+  dayPopover: DayPopoverAnchor | null;
+}
+
+interface StayForm {
+  open: boolean;
+  editingId: string | null;
+  start: string;
+  end: string;
+  notes: string;
+  attendeeIds: string[];
+  roomIds: string[];
+  meals: Record<string, MealChoice>;
+}
+
+export const app: AppState = $state({
   user: null,
   accountName: "",
   houses: [],
@@ -19,11 +55,10 @@ export const app = $state({
   flash: "",
   error: "",
   summaryStayId: null,
-  // { date, cellLeft, cellRight, cellTop } quand un jour du planning est ouvert
   dayPopover: null
 });
 
-export const form = $state({
+export const form: StayForm = $state({
   open: false,
   editingId: null,
   start: "",
@@ -39,9 +74,9 @@ export function selectedHouse() {
   return app.houses.find(h => h.id === app.houseId) || null;
 }
 
-let flashTimer = null;
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function showMsg(text, isError = false) {
+export function showMsg(text: string, isError = false) {
   if (isError) {
     app.error = text;
     return;
@@ -55,8 +90,8 @@ export function closeDayPopover() {
   app.dayPopover = null;
 }
 
-export function switchTab(tab, persist = true) {
-  const target = VALID_TABS.includes(tab) ? tab : "planning";
+export function switchTab(tab: string, persist = true) {
+  const target: Tab = (VALID_TABS as readonly string[]).includes(tab) ? (tab as Tab) : "planning";
   if (persist) {
     try { window.localStorage.setItem(STORAGE_TAB_KEY, target); } catch (_e) {}
   }
@@ -66,12 +101,12 @@ export function switchTab(tab, persist = true) {
 
 // --- Auth -----------------------------------------------------------------
 
-export async function signIn(email, password) {
+export async function signIn(email: string, password: string) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) showMsg(error.message, true);
 }
 
-export async function signUp(email, password) {
+export async function signUp(email: string, password: string) {
   const { data, error } = await sb.auth.signUp({ email, password });
   if (error) return showMsg(error.message, true);
   if (data.user) {
@@ -86,12 +121,12 @@ export async function signOut() {
   await sb.auth.signOut();
 }
 
-export async function initApp(user) {
+export async function initApp(user: User) {
   if (app.user?.id === user.id && app.houses.length > 0) return;
   app.user = user;
 
   await sb.from("profiles").upsert(
-    { id: user.id, account_name: user.email.split("@")[0] },
+    { id: user.id, account_name: (user.email ?? "").split("@")[0] },
     { onConflict: "id", ignoreDuplicates: true }
   );
 
@@ -118,7 +153,8 @@ export async function initApp(user) {
 
 // --- Foyer ----------------------------------------------------------------
 
-export async function saveProfile(name) {
+export async function saveProfile(name: string) {
+  if (!app.user) return;
   if (!name) return showMsg("Merci d'indiquer un nom de foyer.", true);
   const { error } = await sb.from("profiles").upsert({ id: app.user.id, account_name: name });
   if (error) showMsg(error.message, true);
@@ -126,7 +162,8 @@ export async function saveProfile(name) {
 }
 
 /** Renvoie true si le membre a été ajouté. */
-export async function addHouseholdMember(first_name, member_type) {
+export async function addHouseholdMember(first_name: string, member_type: MemberType): Promise<boolean> {
+  if (!app.user) return false;
   if (!first_name) {
     showMsg("Merci d'indiquer un prénom.", true);
     return false;
@@ -146,7 +183,7 @@ export async function addHouseholdMember(first_name, member_type) {
   return true;
 }
 
-export async function deleteHouseholdMember(id) {
+export async function deleteHouseholdMember(id: string) {
   const { error } = await sb.from("household_members").delete().eq("id", id);
   if (error) return showMsg(error.message, true);
   app.members = app.members.filter(m => m.id !== id);
@@ -155,7 +192,7 @@ export async function deleteHouseholdMember(id) {
 
 // --- Séjours --------------------------------------------------------------
 
-export async function changeHouse(id) {
+export async function changeHouse(id: string) {
   app.houseId = id;
   if (!selectedHouse()) return;
   closeDayPopover();
@@ -174,9 +211,9 @@ export async function loadAllStays() {
   app.stays = data || [];
 }
 
-export function startEditStay(stayId) {
+export function startEditStay(stayId: string) {
   const stay = app.stays.find(s => s.id === stayId);
-  if (!stay || stay.profile_id !== app.user.id) return;
+  if (!stay || stay.profile_id !== app.user?.id) return;
 
   if (stay.house_id && stay.house_id !== app.houseId) app.houseId = stay.house_id;
 
@@ -184,7 +221,7 @@ export function startEditStay(stayId) {
   form.start = stay.start_date;
   form.end = stay.end_date;
   form.notes = stay.notes || "";
-  form.attendeeIds = (stay.stay_attendees || []).map(a => a.household_member_id).filter(Boolean);
+  form.attendeeIds = (stay.stay_attendees || []).map(a => a.household_member_id).filter((id): id is string => !!id);
   form.roomIds = (stay.stay_rooms || []).map(r => r.room_id);
   form.meals = Object.fromEntries(
     (stay.stay_meals || []).map(m => [m.meal_date, { lu: m.lunch_count > 0, di: m.dinner_count > 0 }])
@@ -210,6 +247,7 @@ export function cancelEditStay(resetUi = true) {
 
 export async function saveStay() {
   const house = selectedHouse();
+  if (!house || !app.user) return;
   const { start: start_date, end: end_date } = form;
   const notes = form.notes.trim() || null;
 
@@ -299,7 +337,7 @@ export async function saveStay() {
   await loadAllStays();
 }
 
-export async function deleteStay(stayId) {
+export async function deleteStay(stayId: string) {
   const { error } = await sb.from("stays").delete().eq("id", stayId);
   if (error) return showMsg(error.message, true);
   if (form.editingId === stayId) cancelEditStay(true);

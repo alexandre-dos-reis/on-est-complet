@@ -1,6 +1,6 @@
-<script>
-  import { app, closeDayPopover } from "../lib/state.svelte.js";
-  import { buildPlanningMonths, toIsoDate } from "../lib/format.js";
+<script lang="ts">
+  import { app, closeDayPopover } from "../lib/state.svelte.ts";
+  import { buildPlanningMonths, toIsoDate } from "../lib/format.ts";
 
   const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
@@ -12,7 +12,7 @@
   const now = new Date();
   const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 
-  function shift(delta) {
+  function shift(delta: number) {
     closeDayPopover();
     monthOffset += delta;
   }
@@ -29,20 +29,21 @@
   }
 
   // Un clic sur une barre de séjour doit ouvrir le jour qui est sous le curseur.
-  function resolveClickedDayIso(event, fallbackIso) {
-    const directCell = event.target.closest?.(".week-day-cell.clickable");
+  function resolveClickedDayIso(event: MouseEvent, fallbackIso: string | null): string | null {
+    const target = event.target as HTMLElement;
+    const directCell = target.closest<HTMLElement>(".week-day-cell.clickable");
     if (directCell?.dataset?.date) return directCell.dataset.date;
 
-    const barEl = event.target.closest?.(".stay-bar-segment");
+    const barEl = target.closest<HTMLElement>(".stay-bar-segment");
     const weekBlock = barEl?.closest(".week-block");
-    if (weekBlock) {
+    if (barEl && weekBlock) {
       const prev = barEl.style.pointerEvents;
       barEl.style.pointerEvents = "none";
       const under = document.elementFromPoint(event.clientX, event.clientY);
       barEl.style.pointerEvents = prev;
-      const cellUnder = under?.closest?.(".week-day-cell.clickable");
+      const cellUnder = under?.closest<HTMLElement>(".week-day-cell.clickable");
       if (cellUnder?.dataset?.date) return cellUnder.dataset.date;
-      for (const c of weekBlock.querySelectorAll(".week-day-cell.clickable")) {
+      for (const c of weekBlock.querySelectorAll<HTMLElement>(".week-day-cell.clickable")) {
         const r = c.getBoundingClientRect();
         if (event.clientX >= r.left && event.clientX <= r.right && c.dataset.date) return c.dataset.date;
       }
@@ -50,7 +51,7 @@
     return fallbackIso;
   }
 
-  function selectDay(event, fallbackIso) {
+  function selectDay(event: MouseEvent, fallbackIso: string | null) {
     event.stopPropagation();
     const date = resolveClickedDayIso(event, fallbackIso);
     if (!date) return;
@@ -63,7 +64,7 @@
       : { date, cellRight: event.clientX + 12, cellLeft: event.clientX - 12, cellTop: event.clientY };
   }
 
-  function openSummary(event, stayId) {
+  function openSummary(event: MouseEvent, stayId: string) {
     event.stopPropagation();
     closeDayPopover();
     app.summaryStayId = stayId;

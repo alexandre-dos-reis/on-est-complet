@@ -1,10 +1,11 @@
-<script>
-  import { app, startEditStay, deleteStay } from "../lib/state.svelte.js";
-  import { formatDateFr, sortedMeals } from "../lib/format.js";
+<script lang="ts">
+  import { app, startEditStay, deleteStay } from "../lib/state.svelte.ts";
+  import { formatDateFr, sortedMeals } from "../lib/format.ts";
+  import type { Stay } from "../lib/types.ts";
 
-  let { stay } = $props();
+  let { stay }: { stay: Stay } = $props();
 
-  let isMine = $derived(stay.profile_id === app.user.id);
+  let isMine = $derived(stay.profile_id === app.user?.id);
   let houseClass = $derived(app.houses.findIndex(h => h.id === stay.house_id) <= 0 ? "house-a" : "house-b");
   let roomNames = $derived((stay.stay_rooms || []).map(x => x.rooms?.name).filter(Boolean).join(", "));
   let people = $derived((stay.stay_attendees || []).map(a => a.attendee_name).join(", "));

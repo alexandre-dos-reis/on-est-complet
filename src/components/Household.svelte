@@ -1,9 +1,10 @@
-<script>
-  import { app, saveProfile, addHouseholdMember, deleteHouseholdMember } from "../lib/state.svelte.js";
-  import { MEMBER_LABELS } from "../lib/format.js";
+<script lang="ts">
+  import { app, saveProfile, addHouseholdMember, deleteHouseholdMember } from "../lib/state.svelte.ts";
+  import { MEMBER_LABELS } from "../lib/format.ts";
+  import type { MemberType } from "../lib/types.ts";
 
   let memberName = $state("");
-  let memberType = $state("adult");
+  let memberType: MemberType = $state("adult");
 
   async function add() {
     if (await addHouseholdMember(memberName.trim(), memberType)) memberName = "";

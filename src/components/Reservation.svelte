@@ -1,6 +1,7 @@
-<script>
-  import { app, form, selectedHouse, saveStay, cancelEditStay } from "../lib/state.svelte.js";
-  import { ZONE_STYLES, MEMBER_LABELS, formatBedDescription, formatDateFr, getDatesBetween } from "../lib/format.js";
+<script lang="ts">
+  import { app, form, selectedHouse, saveStay, cancelEditStay } from "../lib/state.svelte.ts";
+  import type { MealChoice } from "../lib/types.ts";
+  import { ZONE_STYLES, MEMBER_LABELS, formatBedDescription, formatDateFr, getDatesBetween } from "../lib/format.ts";
 
   let house = $derived(selectedHouse());
 
@@ -17,20 +18,21 @@
 
   let mealDates = $derived(getDatesBetween(form.start, form.end));
 
-  const mealOf = d => form.meals[d] ?? { lu: true, di: true };
-  function toggleMeal(d, key) {
+  const MEAL_KEYS = ["lu", "di"] as const;
+  const mealOf = (d: string): MealChoice => form.meals[d] ?? { lu: true, di: true };
+  function toggleMeal(d: string, key: keyof MealChoice) {
     const meal = { ...mealOf(d) };
     meal[key] = !meal[key];
     form.meals[d] = meal;
   }
 
-  function openDatePicker(input) {
+  function openDatePicker(input: HTMLInputElement) {
     if (typeof input.showPicker === "function") {
       try { input.showPicker(); } catch (_e) {}
     }
   }
 
-  function onSubmit(e) {
+  function onSubmit(e: SubmitEvent) {
     e.preventDefault();
     saveStay();
   }
@@ -113,7 +115,7 @@
                 {#each mealDates as d (d)}
                   <tr>
                     <td>{formatDateFr(d)}</td>
-                    {#each ["lu", "di"] as key (key)}
+                    {#each MEAL_KEYS as key (key)}
                       <td class="meal-cell" onclick={() => toggleMeal(d, key)}>
                         <input
                           type="checkbox"

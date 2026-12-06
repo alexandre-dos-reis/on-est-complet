@@ -1,6 +1,6 @@
-<script>
-  import { app } from "../lib/state.svelte.js";
-  import { formatDateFr, sortedMeals } from "../lib/format.js";
+<script lang="ts">
+  import { app } from "../lib/state.svelte.ts";
+  import { formatDateFr, sortedMeals } from "../lib/format.ts";
 
   let stay = $derived(app.summaryStayId ? app.stays.find(s => s.id === app.summaryStayId) : null);
   let houseName = $derived(stay ? stay.houses?.name || app.houses.find(h => h.id === stay.house_id)?.name || "Maison" : "");

@@ -1,9 +1,9 @@
-<script>
-  import { app } from "../lib/state.svelte.js";
+<script lang="ts">
+  import { app } from "../lib/state.svelte.ts";
   import StayCard from "./StayCard.svelte";
 
   // Reprise telle quelle de l'original : deux colonnes, maisons repérées par leur nom.
-  let mine = $derived(app.stays.filter(s => s.profile_id === app.user.id));
+  let mine = $derived(app.stays.filter(s => s.profile_id === app.user?.id));
   let fresneyHouse = $derived(app.houses.find(h => h.name.toLowerCase().includes("fresney")));
   let notreDameHouse = $derived(app.houses.find(h => {
     const n = h.name.toLowerCase();

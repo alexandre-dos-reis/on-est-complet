@@ -1,5 +1,5 @@
-<script>
-  import { app } from "../lib/state.svelte.js";
+<script lang="ts">
+  import { app } from "../lib/state.svelte.ts";
 
   const close = () => (app.error = "");
 </script>

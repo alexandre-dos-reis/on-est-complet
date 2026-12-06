@@ -1,10 +1,11 @@
 // Lancer avec `npm test` (fuseau forcé à Europe/Paris, comme les vrais utilisateurs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPlanningMonths, getDatesBetween } from "./format.js";
+import { buildPlanningMonths, getDatesBetween } from "./format.ts";
+import type { Stay } from "./types.ts";
 
 test("planning : semaines et barre de séjour", () => {
-  const stay = { id: "s1", profile_id: "p1", start_date: "2026-03-02", end_date: "2026-03-04" };
+  const stay = { id: "s1", profile_id: "p1", start_date: "2026-03-02", end_date: "2026-03-04" } as Stay;
   const [march] = buildPlanningMonths(new Date(2026, 2, 15), 0, 1, [stay]);
 
   // Le 1er mars 2026 est un dimanche : 6 cases vides puis le 1er.

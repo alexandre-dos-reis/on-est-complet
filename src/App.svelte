@@ -1,6 +1,6 @@
-<script>
-  import { sb } from "./lib/supabase.js";
-  import { app, initApp, signOut, switchTab, changeHouse } from "./lib/state.svelte.js";
+<script lang="ts">
+  import { sb } from "./lib/supabase.ts";
+  import { app, initApp, signOut, switchTab, changeHouse } from "./lib/state.svelte.ts";
   import Auth from "./components/Auth.svelte";
   import Planning from "./components/Planning.svelte";
   import Reservation from "./components/Reservation.svelte";
