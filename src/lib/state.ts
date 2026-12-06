@@ -296,67 +296,28 @@ export async function saveStay() {
 
   const attendeesCount = selectedAttendees.length || 1;
   const editingId = form.editingId;
-  let stayId = editingId;
-  // Copies simples : les stores sont des proxies, on ne les envoie pas tels quels à Supabase.
-  const attendeeRows = selectedAttendees.map(m => ({ id: m.id, first_name: m.first_name, member_type: m.member_type }));
-  const mealChoices = Object.fromEntries(Object.entries(form.meals).map(([d, m]) => [d, { lu: m.lu, di: m.di }]));
 
-  if (editingId) {
-    const { error: updErr } = await sb.from("stays")
-      .update({ house_id: house.id, start_date, end_date, notes })
-      .eq("id", editingId);
-    if (updErr) return showMsg(updErr.message, true);
-
-    await sb.from("stay_rooms").delete().eq("stay_id", editingId);
-    const { error: roomsErr } = await sb.from("stay_rooms").insert(
-      selectedRooms.map(room_id => ({ stay_id: editingId, room_id }))
-    );
-    if (roomsErr) {
-      await loadAllStays();
-      return showMsg(roomsErr.message, true);
-    }
-
-    await sb.from("stay_attendees").delete().eq("stay_id", editingId);
-    await sb.from("stay_meals").delete().eq("stay_id", editingId);
-  } else {
-    const { data: stay, error: stayErr } = await sb.from("stays").insert({
-      house_id: house.id,
-      profile_id: user.id,
-      start_date,
-      end_date,
-      notes
-    }).select().single();
-    if (stayErr) return showMsg(stayErr.message, true);
-    stayId = stay.id;
-
-    const { error: roomsErr } = await sb.from("stay_rooms").insert(
-      selectedRooms.map(room_id => ({ stay_id: stayId, room_id }))
-    );
-    if (roomsErr) {
-      await sb.from("stays").delete().eq("id", stayId);
-      return showMsg(roomsErr.message, true);
-    }
-  }
-
-  await sb.from("stay_attendees").insert(attendeeRows.map(m => ({
-    stay_id: stayId,
-    household_member_id: m.id,
-    attendee_name: m.first_name,
-    member_type: m.member_type
-  })));
-
-  if (house.has_meals) {
-    const mealRows = getDatesBetween(start_date, end_date).map(d => {
-      const meal = mealChoices[d] ?? { lu: true, di: true };
-      return {
-        stay_id: stayId,
-        meal_date: d,
-        lunch_count: meal.lu ? attendeesCount : 0,
-        dinner_count: meal.di ? attendeesCount : 0
-      };
-    });
-    if (mealRows.length) await sb.from("stay_meals").insert(mealRows);
-  }
+  // Une seule requête : la fonction SQL `save_stay` fait tout dans une transaction
+  // (supabase/migrations/20261206_save_stay.sql). Si une étape échoue, rien n'est enregistré.
+  const { error } = await sb.rpc("save_stay", {
+    p_stay: { id: editingId, house_id: house.id, start_date, end_date, notes },
+    p_rooms: selectedRooms.map(room_id => ({ room_id })),
+    p_attendees: selectedAttendees.map(m => ({
+      household_member_id: m.id,
+      attendee_name: m.first_name,
+      member_type: m.member_type
+    })),
+    p_meals: house.has_meals
+      ? getDatesBetween(start_date, end_date).map(d => {
+          // Les stores sont des proxies : on lit les valeurs, on ne les envoie pas telles quelles.
+          const meal = form.meals[d];
+          const lu = meal ? meal.lu : true;
+          const di = meal ? meal.di : true;
+          return { meal_date: d, lunch_count: lu ? attendeesCount : 0, dinner_count: di ? attendeesCount : 0 };
+        })
+      : []
+  });
+  if (error) return showMsg(error.message, true);
 
   cancelEditStay(true);
   showMsg(editingId ? "Séjour mis à jour !" : "Séjour enregistré !");
