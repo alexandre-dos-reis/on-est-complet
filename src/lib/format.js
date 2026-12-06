@@ -40,7 +40,8 @@ export function getDatesBetween(startStr, endStr) {
   const cur = new Date(startStr + "T00:00:00");
   const end = new Date(endStr + "T00:00:00");
   while (cur <= end && dates.length < 62) {
-    dates.push(cur.toISOString().slice(0, 10));
+    // Date locale : toISOString() passerait en UTC et décalerait d'un jour en France.
+    dates.push(toIsoDate(cur.getFullYear(), cur.getMonth(), cur.getDate()));
     cur.setDate(cur.getDate() + 1);
   }
   return dates;
